@@ -18,12 +18,12 @@ const FEATURES: { icon: LucideIcon; title: string; body: string }[] = [
   {
     icon: ZapIcon,
     title: "Speed without compromise",
-    body: "From confirmation to finality in seconds. Elysium keeps every launch efficient, lightweight, and instant.",
+    body: "From confirmation to finality in seconds. Robinhood Chain keeps every launch efficient, lightweight, and instant.",
   },
   {
     icon: WalletIcon,
     title: "Rewards for creators",
-    body: "Of the 3% fee on every buy and sell, 2.6% flows to the creator’s wallet in HYPE — an enduring reward for every idea you bring to life.",
+    body: "Of the 3% tax on every buy and sell, 2% flows straight to the creator’s wallet — an enduring reward for every idea you bring to life.",
   },
   {
     icon: PaletteIcon,

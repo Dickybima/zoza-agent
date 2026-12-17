@@ -32,7 +32,7 @@ export function Portfolio() {
   const slices = data
     ? [
         ...data.holdings.filter((h) => h.valueEth > 0).map((h) => ({ label: `$${h.symbol}`, eth: h.valueEth })),
-        { label: "HYPE", eth: ethNum },
+        { label: "ETH", eth: ethNum },
         ...(claimEth > 0 ? [{ label: "fees", eth: claimEth }] : []),
       ].filter((s) => s.eth > 0)
     : [];
@@ -67,13 +67,13 @@ export function Portfolio() {
 
       {/* totals */}
       <div className="grid gap-px border border-border bg-border sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="net worth" big value={data ? usd(totalEth) ?? `${totalEth.toFixed(4)} HYPE` : null} sub={data ? `${totalEth.toFixed(4)} HYPE` : null} />
-        <Stat label="HYPE" value={data ? `${fmtEth(data.eth)} HYPE` : null} sub={data ? usd(ethNum) : null} />
-        <Stat label={`tokens (${data?.holdings.length ?? 0})`} value={data ? usd(tokensEth) ?? `${tokensEth.toFixed(4)} HYPE` : null} sub={data ? `${tokensEth.toFixed(4)} HYPE at spot` : null} />
+        <Stat label="net worth" big value={data ? usd(totalEth) ?? `${totalEth.toFixed(4)} ETH` : null} sub={data ? `${totalEth.toFixed(4)} ETH` : null} />
+        <Stat label="ETH" value={data ? `${fmtEth(data.eth)} ETH` : null} sub={data ? usd(ethNum) : null} />
+        <Stat label={`tokens (${data?.holdings.length ?? 0})`} value={data ? usd(tokensEth) ?? `${tokensEth.toFixed(4)} ETH` : null} sub={data ? `${tokensEth.toFixed(4)} ETH at spot` : null} />
         <Stat
           label="claimable fees"
-          value={data ? `${fmtEth(data.claimable)} HYPE` : null}
-          sub={data ? (data.claimable > BigInt(0) ? <a href="https://montramarkets.xyz/portfolio" target="_blank" rel="noopener noreferrer" className="text-signal hover:underline">claim on Montra ↗</a> : `${data.launched} token${data.launched === 1 ? "" : "s"} launched`) : null}
+          value={data ? `${fmtEth(data.claimable)} ETH` : null}
+          sub={data ? (data.claimable > BigInt(0) ? "waiting in the fee escrow" : `${data.launched} token${data.launched === 1 ? "" : "s"} launched`) : null}
         />
       </div>
 
@@ -108,30 +108,30 @@ export function Portfolio() {
         {data?.holdings.length ? (
           <ul className="divide-y divide-dashed divide-border">
             {data.holdings.map((h) => {
-              const graduated = h.graduated;
+              const graduated = h.state?.graduated;
               return (
                 <li key={h.token} className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 px-4 py-4 md:grid-cols-[1fr_9rem_8rem_9rem_7rem]">
                   <Link href={`/token?address=${h.token}`} className="flex min-w-0 items-center gap-3 hover:text-signal">
-                    <TokenAvatar src={h.logo} label={h.symbol} seed={h.token} className="size-10" />
+                    <TokenAvatar src={h.logo} label={h.symbol} seed={h.token} fallback={h.symbol === "ZOZA" ? "/icon.svg" : undefined} className="size-10" />
                     <span className="min-w-0">
                       <span className="flex items-center gap-2 truncate font-semibold">
                         {h.name}
                         {h.mine ? <Badge variant="signal">yours</Badge> : null}
                       </span>
                       <span className="block text-xs text-muted-foreground">
-                        ${h.symbol} · {graduated ? "graduated" : "Montra pool"}
+                        ${h.symbol} · {graduated ? "graduated" : "bonding curve"}
                       </span>
                     </span>
                   </Link>
                   <span className="text-right text-sm tabular-nums md:order-none">{fmtTokens(h.balance)}</span>
                   <span className="hidden text-right text-sm tabular-nums text-muted-foreground md:block">
-                    {ethUsd ? fmtUsdPrice(h.priceEth * ethUsd) : `${h.priceEth.toExponential(2)} HYPE`}
+                    {graduated ? "—" : ethUsd ? fmtUsdPrice(h.priceEth * ethUsd) : "···"}
                   </span>
                   <span className="text-right md:text-right">
-                    <span className="block text-sm font-semibold tabular-nums">{usd(h.valueEth) ?? `${h.valueEth.toFixed(5)} HYPE`}</span>
-                    {totalEth > 0 ? (
+                    <span className="block text-sm font-semibold tabular-nums">{graduated ? "—" : usd(h.valueEth) ?? `${h.valueEth.toFixed(5)} ETH`}</span>
+                    {!graduated && totalEth > 0 ? (
                       <span className="block text-[11px] text-muted-foreground">
-                        {((h.valueEth / totalEth) * 100).toFixed(1)}%{h.exitEth !== null ? ` · exit ≈ ${fmtEth(h.exitEth)} HYPE` : ""}
+                        {((h.valueEth / totalEth) * 100).toFixed(1)}% · exit ≈ {fmtEth(h.exitEth)} ETH
                       </span>
                     ) : null}
                   </span>
@@ -150,13 +150,13 @@ export function Portfolio() {
           <div className="px-4 py-12 text-center text-xs text-muted-foreground">
             {status === "loading" || (!data && status !== "error") ? (
               <span className="inline-flex items-center gap-2">
-                <LoaderIcon className="size-3 animate-spin" /> reading your wallet on Elysium…
+                <LoaderIcon className="size-3 animate-spin" /> reading your wallet on Robinhood Chain…
               </span>
             ) : status === "error" ? (
-              "Elysium didn’t answer. Retrying shortly…"
+              "Robinhood Chain didn’t answer. Retrying shortly…"
             ) : (
               <>
-                <p>No Montra tokens in this wallet yet.</p>
+                <p>No Zoza tokens in this wallet yet.</p>
                 <div className="mt-5 flex justify-center gap-2">
                   <Button variant="signal" size="sm" asChild>
                     <Link href="/terminal">Swap in the terminal</Link>
@@ -172,8 +172,8 @@ export function Portfolio() {
       </div>
 
       <p className="mt-4 text-[11px] leading-relaxed text-muted-foreground">
-        Holdings and values come from Montra’s indexer at each pool’s price; “exit” is what selling the whole bag into its pool would
-        return now, after fees, quoted on-chain. Claimable fees are what your tokens’ pools hold for you. Refreshes every 30 seconds.
+        Values use each token’s bonding-curve spot price; “exit” is what selling the whole bag into the curve would return now, after
+        fees. Graduated tokens trade in their Uniswap pool and aren’t priced here. Refreshes every 30 seconds.
       </p>
     </Section>
   );
@@ -182,7 +182,7 @@ export function Portfolio() {
 function Heading() {
   return (
     <SectionHeading index="09" label="Portfolio" title="Everything you hold, in one place.">
-      Connect a wallet and Zoza reads it straight from Elysium: your HYPE, every Zoza token you hold, what it’s worth, and
+      Connect a wallet and Zoza reads it straight from Robinhood Chain: your ETH, every Zoza token you hold, what it’s worth, and
       the fees waiting for you.
     </SectionHeading>
   );

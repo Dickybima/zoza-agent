@@ -2,11 +2,8 @@
 
 import { useEffect, useState } from "react";
 
-
-// HYPE/USD for displaying prices in dollars (HYPE is Elysium's gas and quote
-// currency; the "eth" names are historical). Read from Zoza's /api/eth-price
-// (cached server-side), falling back to CoinGecko from the browser.
-
+// ETH/USD for displaying prices in dollars. Read from Zoza's /api/eth-price
+// (cached server-side), falling back to Coinbase's public API from the browser.
 let cached: { usd: number; at: number } | null = null;
 const MAX_AGE = 60_000;
 
@@ -14,7 +11,7 @@ async function fetchEthUsd(): Promise<number | null> {
   if (cached && Date.now() - cached.at < MAX_AGE) return cached.usd;
   const tries: [string, (j: never) => unknown][] = [
     ["/api/eth-price", (j: { usd: number }) => j.usd],
-    ["https://api.coingecko.com/api/v3/simple/price?ids=hyperliquid&vs_currencies=usd", (j: { hyperliquid: { usd: number } }) => j.hyperliquid.usd],
+    ["https://api.coinbase.com/v2/prices/ETH-USD/spot", (j: { data: { amount: string } }) => j.data.amount],
   ];
   for (const [url, pick] of tries) {
     try {
@@ -32,7 +29,7 @@ async function fetchEthUsd(): Promise<number | null> {
   return cached?.usd ?? null;
 }
 
-/** Current HYPE price in USD (null until known), refreshed every minute. */
+/** Current ETH price in USD (null until known), refreshed every minute. */
 export function useEthUsd() {
   const [usd, setUsd] = useState<number | null>(cached?.usd ?? null);
   useEffect(() => {

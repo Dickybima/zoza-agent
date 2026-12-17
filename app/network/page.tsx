@@ -5,7 +5,7 @@ import { PageShell } from "@/components/site/page-shell";
 
 export const metadata: Metadata = {
   title: "Network",
-  description: "Zoza runs natively on Elysium.",
+  description: "Zoza runs natively on Robinhood Chain.",
 };
 
 export default function Page() {

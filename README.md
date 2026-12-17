@@ -1,6 +1,6 @@
 # Zoza
 
-Landing page and app for **Zoza**: an AI agent that launches tokens on **Montra**, the launchpad on **Elysium** (Kinetiq's L2 on HyperEVM, HYPE gas).
+Landing page and demo for **Zoza** — an AI agent that launches tokens on **Robinhood Chain**.
 
 Built with **Next.js (App Router) · TypeScript · Tailwind CSS v4 · shadcn/ui**, themed as an ASCII terminal around the `VanishRun` tunnel hero (`components/ui/hero-ascii-tunnel.tsx`).
 
@@ -21,7 +21,6 @@ npm run lint
 app/                 layout (header, footer, fonts, theme script, wallet provider), globals.css, icon.svg
 app/page.tsx         home: ASCII tunnel hero, stats, page index, CTA
 app/<menu>/page.tsx  one route per menu: features, how-it-works, agent, explore, network, tokenize, terminal, portfolio, bridge
-lib/montra.ts        Montra: launch, pools, quotes, trades, creator fees, public API (ABIs in lib/montra-abi.ts)
 components/ui/       shadcn-style primitives, hero-ascii-tunnel.tsx (home hero), ai-thiking-orb-and-input.tsx (agent chat; its mo-* styles live in app/globals.css)
 components/site/     page sections (header, hero, agent console, explore, …)
 hooks/               small client hooks
@@ -34,54 +33,44 @@ brand/               logo and X (Twitter) profile/header images
 
 shadcn is configured in `components.json` (aliases `@/components/ui`, `@/lib/utils`). New primitives can be added with `npx shadcn@latest add <component>` and will land in `components/ui/`.
 
-## Network and Montra
-
-Zoza runs on **Elysium mainnet** (chain ID 99901) and launches every token on **[Montra](https://montramarkets.xyz)**, Elysium's launchpad (`lib/montra.ts`, docs: montramarkets.xyz/docs/build). One `launch` call to Montra's factory creates the token (1,000,000,000 supply), its Uniswap v4 pool with Montra's hook, and its locked liquidity; there is no bonding curve and nothing migrates. Every trade settles in that pool. Montra's contract addresses are read from its registry, `0xF1E2FA75422F889e565F3142bdbf60B28dce2aa7`; ABIs are Montra's published ones (montramarkets.xyz/docs/abis).
-
-- **Wallets reach Elysium through the Montra RPC**, `https://rpc.montramarkets.xyz`: it reads from Elysium nodes and posts Montra's own transactions (launches, trades, claims, plain HYPE transfers and withdrawals) into Elysium's inbox on HyperEVM, usually landing within 30 seconds. It isn't a general RPC.
-- **Fee tier.** Zoza launches at Montra's 3% HYPE tier with no anti-snipe fee: 2.6% of every trade to the creator's wallet and 0.4% to Montra (from Montra's LP line on, part of it goes to liquidity providers).
-- **Builder code.** Each launch carries Zoza's Montra builder code (`NEXT_PUBLIC_MONTRA_BUILDER_CODE`, default `zoza`) as an ERC-8021 suffix. Register that code with the wallet that should be paid at montramarkets.xyz/builders/join: Montra's Builders programme then pays it 25% of Montra's protocol fee on every trade in those tokens for 90 days, and Montra's API lists the launches credited to it, which is where Explore's shared list comes from.
-- **Metadata.** `api/montra-metadata.mjs` stores a launch's image and metadata document with Montra's API (as Montra's own site does; its upload routes only take browser requests from Montra's origin), and the launch names them; the image also goes into the token's on-chain profile.
-
-| Variable | Value |
-| --- | --- |
-| `NEXT_PUBLIC_MONTRA_BUILDER_CODE` | Zoza's registered Montra builder code (default `zoza`) |
-| `NEXT_PUBLIC_ELYSIUM_RPC` | optional: wallet/read RPC for Elysium (default the Montra RPC) |
-| `NEXT_PUBLIC_ELYSIUM_EXPLORER` | optional explorer base URL (default `https://elysium.kinetiq.xyz/explorer`) |
-| `NEXT_PUBLIC_ELYSIUM_MAINNET_RPC`, `NEXT_PUBLIC_ELYSIUM_MAINNET_ROLLUP` | optional bridge overrides |
-| `ZOZA_RPC_URL` | optional server-side RPC for `api/rpc.js` |
-
 ## Agent and on-chain launches
 
 The /agent page uses the MorphOrb component: type into the pill (e.g. `name: Moon Cat ticker: MEOW x: @mooncat website: mooncat.xyz`), the orb thinks, and Zoza's reply unfolds as a card. X and website can be skipped.
 
-Once the blueprint is complete, **Launch** sends a real transaction from the connected wallet: the wallet is switched to Elysium (added with the Montra RPC if missing), Montra's launch terms are read (`launchEnabled`, `launchFee`, the 3% HYPE row from `getConfig`), the metadata is stored, `launch` is simulated and then sent with Zoza's builder suffix for the user to confirm, and `TokenLaunched` gives the token address. The creator is the launching wallet and receives the creator share.
+Once the blueprint is complete, **Launch** sends a real transaction from the connected wallet:
 
-Chain reads go to the Montra RPC (and the wallet's RPC when connected) first; the same-origin proxy `api/rpc.js` is a fallback that joins when the direct sources fail or stay silent for 3 s. Polls skip their reads while the tab is in the background.
+1. the wallet is switched to **Robinhood Chain** (chain ID 4663, added if missing);
+2. launch terms are read from the Pons V2 launch factory `0x7eD598BcEf8bd9Edd8C97A195C6d13f40801EC7e` (`canLaunch`, `launchFee`, `maxCreatorTaxBps`, the first enabled launch config, and `previewLaunchEconomics` to pin the quoted terms);
+3. `launchToken` is simulated, then sent for the user to confirm in their wallet, paying `launchFee` — the creator tax is 2% (`creatorTaxBps = 200`) paid to the creator's wallet;
+4. the `TokenLaunched` event gives the token address, the token is added to **Explore** and the user is taken there.
+
+Chain reads go to Robinhood Chain's public RPC (and the wallet's RPC when connected) first. The same-origin proxy `api/rpc.js` (a Vercel Serverless Function forwarding read-only JSON-RPC methods to `rpc.mainnet.chain.robinhood.com`) is only a fallback: it joins when the direct sources fail or stay silent for 3 s, and takes over for a minute when the browser can't reach the public RPC at all. Small proxied reads go out as `GET /api/rpc?b=…` with a fixed id, which the edge caches for 4 s so concurrent visitors share one call. Polls (ticker, burn tracker, leaderboard, token pages, portfolio) skip their reads while the tab is in the background, and the burn stats are one shared poller. All of this keeps serverless usage inside Vercel's Hobby limits.
+
+See `lib/launchpad.ts` (factory ABI, source: github.com/Minh3132/pons-labs `contractsV2/src/v2/PonsV2LaunchFactory.sol`) and `lib/chain.ts` (RPC, explorer). Verify the factory address on the explorer before relying on it.
 
 ### Token logos
 
-Creators upload their own logo in the blueprint panel (button or drag & drop). The browser center-crops it to a square and resizes it to 512×512 WEBP (`lib/upload.ts`), then `api/upload.mjs` checks it is a real PNG/JPG/WEBP/GIF under 1 MB and stores it in **Vercel Blob**, named by its content hash. The returned public URL becomes the token's on-chain `logo`. The logo is optional; tokens without one get a pattern derived from their address.
+Creators upload their own logo in the blueprint panel (button or drag & drop). The browser center-crops it to a square and resizes it to 512×512 WEBP (`lib/upload.ts`), then `api/upload.mjs` checks it is a real PNG/JPG/WEBP/GIF under 1 MB and stores it in **Vercel Blob**, named by its content hash. The returned public URL becomes the token's on-chain `logo` (the launch factory caps that field at 512 bytes, so the image itself can't go on-chain). The logo is optional; tokens without one get a pattern derived from their address.
 
-Uploads need a Blob store connected to the Vercel project: Storage → Create → Blob → connect it to this project, which adds `BLOB_READ_WRITE_TOKEN`; then redeploy. Logos that are `ipfs://` or `ar://` links are opened through public gateways (`lib/logo.ts`).
+Uploads need a Blob store connected to the Vercel project: Storage → Create → Blob → connect it to this project, which adds `BLOB_READ_WRITE_TOKEN`; then redeploy. Without it, uploading shows "Logo uploads aren't set up on this site yet." Logos that are `ipfs://` or `ar://` links (from tokens launched elsewhere) are opened through public gateways (`lib/logo.ts`).
 
 ### Tokenize
 
-`/tokenize` launches a token from a fomo (fomo.family) or pump.fun profile. Neither platform has an official API for reading profiles, so the creator pastes the profile link (`lib/profile.ts` checks the host and path, and prefills the name and ticker from the username) and uploads the picture themselves. The launch goes through the same factory call as the agent; the profile link is stored as the token's on-chain website and in its description, and Explore labels the card with the platform. Profiles aren't verified, and the creator fee goes to the launching wallet.
+`/tokenize` launches a token from a fomo (fomo.family) or pump.fun profile. Neither platform has an official API for reading profiles, so the creator pastes the profile link (`lib/profile.ts` checks the host and path, and prefills the name and ticker from the username) and uploads the picture themselves. The launch goes through the same factory call as the agent; the profile link is stored as the token's on-chain website and in its description (social links are capped at 256 bytes), and Explore labels the card with the platform. Profiles aren't verified, and the creator fee goes to the launching wallet.
 
 ### Portfolio
 
-`/portfolio` (`lib/portfolio.ts`) shows the connected wallet's HYPE, every Montra token it holds (Montra's API `/api/wallets/{wallet}/holdings`), each valued at its pool's price with the exact "exit" value of selling it all quoted on-chain, and the creator fees its pools hold for it.
+`/portfolio` (`lib/portfolio.ts`) reads the connected wallet from Robinhood Chain: its ETH, its balance of every Zoza token in the shared launch list, each valued at its bonding curve's spot price with the "exit" value of selling it all into the curve after fees, its claimable creator fees from the fee escrow. Net worth, an allocation bar and a holdings table refresh every 30 s. Graduated tokens are listed but not priced.
 
 ### Terminal
 
-`/terminal` swaps Montra tokens from plain-English commands (`lib/terminal.ts` parses them): `swap 1 hype to meow`, `buy meow with 1 hype`, `swap 1m meow to hype`, `sell 50% meow`, `sell all meow`, plus `price`, `balance`, `tokens`, `connect`, `help` and `clear`. Tokens are matched by ticker or name against Zoza's launch list, or by any Montra token's address. Every swap is quoted exactly by Montra's router first (`quoteExactIn`), needs a `y` to go ahead, and runs through `swapExactIn` (approve-then-sell for sells, 5% slippage).
+`/terminal` swaps Zoza tokens from plain-English commands (`lib/terminal.ts` parses them): `swap 0.01 eth to test`, `buy test with 0.01 eth`, `swap 1m test to eth`, `sell 50% test`, `sell all test`, plus `price`, `balance`, `tokens`, `connect`, `help` and `clear`. Tokens are matched by ticker, name or address against the shared launch list. Every swap is quoted from the token's bonding curve first, needs a `y` to go ahead, and then runs through the same `trade()` as the token page (approve-then-sell for sells, 5% slippage). Graduated tokens are pointed to their token page.
 
 ### Token pages and trading
 
-`/token?address=0x…` reads the token's profile from chain and its pool through Montra's lens (`tokenView`: price, fee, buy fee now, graduation progress), and its trades, holders and volume from Montra's indexer; the trades drive the price chart and the transactions table. The trade panel quotes every amount exactly with Montra's router and buys or sells through `swapExactIn` with a slippage bound. Any Montra token can be opened by address, and each page links to the token on Montra.
+`/token?address=0x…` reads everything from chain (`lib/curve.ts`): name, symbol, logo, description and socials from the token's `getTokenInfo()`, the bonding curve's reserves, fees and graduation progress, and its `CurveBuy` / `CurveSell` events, which drive the price line chart (lightweight-charts, 1m–1h buckets) and the transactions table. It refreshes every 8 s. Prices, market cap, liquidity and trade values are shown in USD using the ETH/USD rate from `api/eth-price.js` (Coinbase, falling back to CoinGecko and Kraken, edge-cached for 60 s); historical points use the current rate. The trade panel buys with ETH (`buy`) or sells (`approve` then `sell`) against the curve with a slippage bound; graduated tokens show a notice instead. Any token address can be opened from the Explore search box.
 
-The Explore feed lists every token launched through Zoza: `api/launches.mjs` reads the launches credited to Zoza's builder code from Montra's API (with each token's details), edge-cached for 60 s, merged with the browser's own launches so a new token appears immediately.
+The Explore feed lists every token launched through Zoza, on any device: `api/launches.mjs` scans the factory's `TokenLaunched` events (the last ~40M blocks, shrinking the range when the RPC rejects it), keeps the tokens whose on-chain description says "Launched with Zoza" (Zoza writes that into every launch), and is edge-cached for 60 s. The browser's own launches (localStorage) are merged in so a new token appears immediately.
 
 ## Bridge (HyperEVM ↔ Elysium)
 
@@ -90,6 +79,6 @@ The Explore feed lists every token launched through Zoza: `api/launches.mjs` rea
 - **Deposit** (HyperEVM → Elysium): `Inbox.depositEth`, lands in about a minute.
 - **Withdraw** (Elysium → HyperEVM): `ArbSys.withdrawEth`, then **Claim** through `Outbox.executeTransaction` once the challenge period has passed (about a week on mainnet). Transfers are remembered in the browser; "find withdrawals" recovers them from Elysium logs.
 
-Mainnet (HyperEVM 999 ↔ Elysium 99901) bridges through the rollup `0x508c173dfe5f737b3493195bf785d71fa76fd217` (the one Elysium's Inbox `0xce59f8B65ad41C9DAE4c07A0571a39824bD92cff` reports) and sends Elysium-side withdrawals through the Montra RPC; withdrawals take about six days. Testnet (HyperEVM Testnet 998 ↔ Elysium Testnet 99801) is still offered.
+Mainnet (HyperEVM 999 ↔ Elysium 99901) bridges through the rollup `0x508c173dfe5f737b3493195bf785d71fa76fd217`, the one Elysium's Inbox `0xce59f8B65ad41C9DAE4c07A0571a39824bD92cff` reports, and reads Elysium through `rpc.montramarkets.xyz`, which carries plain HYPE withdrawals; withdrawals take about six days. Testnet (HyperEVM Testnet 998 ↔ Elysium Testnet 99801) is offered too. `NEXT_PUBLIC_ELYSIUM_MAINNET_RPC` and `NEXT_PUBLIC_ELYSIUM_MAINNET_ROLLUP` override the mainnet side.
 
 Both chain IDs and the rollup's parent chain are checked at runtime before any transaction is offered.

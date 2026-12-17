@@ -3,21 +3,20 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 
-import { CHAIN_NAME, zozaChain } from "@/lib/chain";
+import { robinhoodChain } from "@/lib/chain";
 import { fmtUsd } from "@/lib/format";
-import { montraApi } from "@/lib/montra";
+import { useAllLaunches } from "@/lib/launches";
 import { readClient } from "@/lib/rpc";
 import { pageHidden } from "@/lib/visible";
 import { useEthUsd } from "@/hooks/use-eth-usd";
 
 const POLL_MS = 30_000;
 
-// A scrolling strip of live Elysium and Montra figures.
+// A scrolling strip of live Robinhood Chain figures.
 export function LiveTicker() {
-  const hypeUsd = useEthUsd();
+  const ethUsd = useEthUsd();
+  const { tokens } = useAllLaunches();
   const [head, setHead] = useState<bigint | null>(null);
-  const [launched, setLaunched] = useState<bigint | null>(null);
-
 
   useEffect(() => {
     const client = readClient();
@@ -27,18 +26,9 @@ export function LiveTicker() {
     const refresh = async () => {
       try {
         if (loaded && pageHidden()) return;
-        const [h, n] = await Promise.all([
-          client.getBlockNumber(),
-          montraApi
-            .stats()
-            .then((s) => (typeof s.tokensLaunched === "number" ? BigInt(s.tokensLaunched) : null))
-            .catch(() => null),
-        ]);
+        const h = await client.getBlockNumber();
         loaded = true;
-        if (live) {
-          setHead(h);
-          if (n !== null) setLaunched(n);
-        }
+        if (live) setHead(h);
       } catch {
         // keep the last reading; placeholders until one arrives
       } finally {
@@ -54,13 +44,12 @@ export function LiveTicker() {
 
   const dash = "···";
   const items: [string, string, boolean?][] = [
-    ["network", CHAIN_NAME, true],
-    ["launchpad", "Montra", true],
-    ["hype", hypeUsd ? fmtUsd(hypeUsd) : dash],
-    ["tokens on montra", launched !== null ? launched.toLocaleString("en-US") : dash],
-    ["chain id", String(zozaChain.id)],
+    ["network", robinhoodChain.name, true],
+    ["eth", ethUsd ? fmtUsd(ethUsd) : dash],
+    ["zoza tokens", tokens.length.toLocaleString("en-US"), true],
+    ["chain id", String(robinhoodChain.id)],
     ["block", head !== null ? `#${head.toLocaleString("en-US")}` : dash],
-    ["", "hyperevm ⇄ elysium bridge live"],
+    ["", "launch · trade · tokenize"],
     ["", "say the word. it’s on-chain."],
   ];
 
@@ -79,7 +68,7 @@ export function LiveTicker() {
   return (
     <Link
       href="/explore"
-      aria-label={`Live ${CHAIN_NAME} data. Open Explore.`}
+      aria-label="Live Robinhood Chain data. Open Explore."
       className="group relative flex h-7 items-center overflow-hidden border-b border-border bg-background text-[11px] uppercase tracking-[0.14em]"
     >
       <span className="relative z-10 flex h-full shrink-0 items-center gap-1.5 border-r border-border bg-background px-3 font-semibold text-signal">
