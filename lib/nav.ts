@@ -10,7 +10,6 @@ export const PAGES: NavPage[] = [
   { href: "/tokenize", label: "Tokenize", index: "06", blurb: "Turn a fomo or pump.fun profile into a token." },
   { href: "/terminal", label: "Terminal", index: "07", blurb: "Swap any Zoza token by just saying it." },
   { href: "/portfolio", label: "Portfolio", index: "08", blurb: "Everything your wallet holds across Zoza." },
-  { href: "/bridge", label: "Bridge", index: "09", blurb: "Move HYPE between HyperEVM and Elysium." },
 ];
 
 /** true when `pathname` is `href` or below it (trailing slash tolerant) */
