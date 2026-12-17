@@ -23,6 +23,7 @@ import type { Draft, Field } from "@/lib/agent";
 import { explorerTx } from "@/lib/chain";
 import { launchToken } from "@/lib/launchpad";
 import type { LaunchError, LaunchResult } from "@/lib/launchpad";
+import { registerLaunch } from "@/lib/launches";
 import { useTokens } from "@/lib/tokens";
 import { LOGO_ACCEPT, UploadError, prepareLogo, uploadLogo } from "@/lib/upload";
 import { useWallet } from "@/lib/wallet";
@@ -214,6 +215,8 @@ export function AgentConsole() {
       createdAt: Date.now(),
       launchSeconds: Math.round((performance.now() - sentAt) / 100) / 10,
     });
+    // record it in Zoza's shared list so it shows in Explore for everyone
+    void registerLaunch(result.hash);
     setGoExplore(true); // redirect once the orb has shown the result
     return `${tok.name} ($${tok.ticker}) is live on ${NETWORK}. Contract ${shortAddr(result.token)}. ${CREATOR_FEE}% of every trade flows to ${shortAddr(wallet)}. Opening Explore…`;
   };

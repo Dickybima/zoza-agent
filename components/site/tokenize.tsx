@@ -13,6 +13,7 @@ import { PLATFORMS, parseProfile, tickerFrom } from "@/lib/profile";
 import type { Platform } from "@/lib/profile";
 import { SNAPSHOT_DATE, TOP_PROFILES, profileAvatar, profileUrl } from "@/lib/top-profiles";
 import type { TopProfile } from "@/lib/top-profiles";
+import { registerLaunch } from "@/lib/launches";
 import { useTokens } from "@/lib/tokens";
 import { LOGO_ACCEPT } from "@/lib/upload";
 import { useWallet } from "@/lib/wallet";
@@ -133,6 +134,8 @@ export function Tokenize() {
         launchSeconds: Math.round((clock() - sentAt) / 100) / 10,
         profile: { platform, url: profile.url, ...(picked ? { unofficial: true } : {}) },
       });
+      // record it in Zoza's shared list so it shows in Explore for everyone
+      void registerLaunch(result.hash);
       setRun({ kind: "live", token: result.token, tx: result.hash });
     } catch (err) {
       const e = err as LaunchError;
